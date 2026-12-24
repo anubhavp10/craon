@@ -1,12 +1,24 @@
 # Spool
 
-Ask questions about selected local images, audio and short video. Open a citation to inspect an image or seek to the supporting moment. This is a single-user localhost application.
+Ask questions about selected local images, audio and video. Open a citation to inspect an image or seek to the supporting moment. This is a single-user localhost application.
+
+## Local video demo on Windows
+
+With Docker Desktop, curl and Python 3.11 or newer, run this in PowerShell.
+
+~~~powershell
+powershell -ExecutionPolicy Bypass -File .\demo.ps1
+~~~
+
+The first run downloads and verifies approximately 1.6 GB of Qwen3-VL weights. Later runs reuse them. Open [Spool](http://127.0.0.1:3000) and check the local model indicator before recording. For other platforms run `python setup_vision.py` then `docker compose -f compose.yaml -f compose.vision.yaml up --build -d`.
+
+Local vision uses llama.cpp to inspect timestamped frames and images. Short events can fall between frames. Times refer to sampled evidence. For your first demo select only the relevant video, ask what happened and when, then click a citation. A cold run on CPU may take a few minutes. Redis reuses identical questions with the same selection and chat context.
 
 ## Start
 
 Run `docker compose up --build` from this folder with Docker Desktop running. Open [Spool](http://127.0.0.1:3000) when the web service is ready. MongoDB stores the library and chat history, Redis caches observations and answers, and a volume holds the media.
 
-For full multimodal inference, copy .env.example to .env and set GEMINI_API_KEY before starting Compose. Override GEMINI_MODEL if needed. Without a key the app starts in local mode. It measures average colors in images and the first minute of video at one sample per second. Speech, object recognition and general questions require the key.
+For speech, audio and detailed multimodal inference, open Model settings and enter a Gemini key in the password field. The tab holds it in memory until refresh. Alternatively copy .env.example to .env and set GEMINI_API_KEY before starting Compose. Override GEMINI_MODEL if needed. Review and approve each external question. The base stack without local weights or a key only measures color.
 
 **Windows shortcut** with Python 3.13 or 3.14, uv and Node 24 installed
 
@@ -23,7 +35,7 @@ This path uses SQLite and skips caching unless MONGO_URL and REDIS_URL are set. 
 3. Ask “What is it?” with several files selected to see clarification. Refresh and open History.
 4. With a key configured, select a short voice recording and ask “What did the speaker request?” Review the file list and cancel or allow once. A cancellation keeps processing local.
 
-Choose up to five files totaling 12 MiB per question. Use JPEG, PNG, WebP, MP4, WebM, WAV, MP3 or M4A. Clips can be up to three minutes. Playback depends on browser codec support. Selecting identical content twice reuses the first imported name.
+Select up to five files, each up to 256 MiB. Clips can be up to 30 minutes. MP4 with H.264 works well for demos. The backend also accepts WebM, MOV, AVI and MKV, common audio formats and JPEG, PNG and WebP. Some containers require conversion. Playback depends on browser codec support. Gemini receives compressed analysis copies for large files, subject to a shared 12 MiB inline budget before Base64 encoding. Very long clips or large combinations may require a smaller selection.
 
 ## Architecture
 

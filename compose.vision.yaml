@@ -26,6 +26,11 @@ services:
       - "256"
       - --no-warmup
     restart: on-failure:2
+    healthcheck:
+      start_period: 360s
+      interval: 8s
+      timeout: 5s
+      retries: 10
   api:
     environment:
       VISION_URL: http://vision:8080
