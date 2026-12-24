@@ -36,8 +36,8 @@ def test_visual_evidence_uses_sample_times(library, monkeypatch):
         calls.append(url)
         content = settings["json"]["messages"][-1]["content"]
         pictures = [part for part in content if part["type"] == "image_url"]
-        assert len(pictures) >= 3
-        reply = {"answer": "The last frame is blue.", "status": "answered", "frames": [len(pictures)]}
+        assert len(pictures) == 1
+        reply = {"answer": "The last frame is blue.", "frame": 9}
         return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {
             "choices":[{"message":{"content":json.dumps(reply)}}]})
 
@@ -48,6 +48,27 @@ def test_visual_evidence_uses_sample_times(library, monkeypatch):
     assert citation["id"] == library[-1]
     assert 3.7 <= citation["second"] < 4
     assert len(calls) == 1
+
+
+def test_event_timing_walks_back_to_onset(library, monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(vision, "URL", "http://vision:8080")
+
+    def answer(url, **settings):
+        # A small model often picks the last frame showing the new state rather than its onset.
+        reply = {"answer": "The screen turns blue when panel 9 is shown, at the end of the video.", "frame": 9}
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {
+            "choices":[{"message":{"content":json.dumps(reply)}}]})
+
+    monkeypatch.setattr(vision.httpx, "post", answer)
+    result = client.post("/ask", json={"question":"When does the screen turn blue?", "ids":[library[-1]]}).json()
+    assert result["status"] == "answered"
+    assert "panel" not in result["answer"].lower()
+    assert result["answer"].startswith("The screen turns blue.")
+    # The clip switches at 2.0s, so the cited interval must start on the last red frame just before it.
+    assert 1.5 <= result["citations"][0]["second"] < 2
 
 
 def test_key_stays_out_of_history(library, monkeypatch):

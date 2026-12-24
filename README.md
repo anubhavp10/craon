@@ -12,7 +12,7 @@ powershell -ExecutionPolicy Bypass -File .\demo.ps1
 
 The first run downloads and verifies approximately 1.6 GB of Qwen3-VL weights. Later runs reuse them. Open [Spool](http://127.0.0.1:3000) and check the local model indicator before recording. For other platforms run `python setup_vision.py` then `docker compose -f compose.yaml -f compose.vision.yaml up --build -d`.
 
-Local vision uses llama.cpp to inspect timestamped frames and images. Short events can fall between frames. Times refer to sampled evidence. For your first demo select only the relevant video, ask what happened and when, then click a citation. A cold run on CPU may take a few minutes. Redis reuses identical questions with the same selection and chat context.
+Local vision uses llama.cpp to inspect timestamped frames and images, tiled into numbered storyboards. Short events can fall between frames. Times refer to sampled evidence. For questions about when something happens, the model picks a frame showing the outcome and Spool walks back through visually identical earlier frames, then cites the interval between the last frame before the change and the first frame after it. For your first demo select only the relevant video, ask what happened and when, then click a citation. A cold run on CPU may take a few minutes. Redis reuses identical questions with the same selection and chat context.
 
 ## Start
 
@@ -52,7 +52,7 @@ python -m pytest -q
 python evaluate.py
 ~~~
 
-The offline evaluation runs five cases three times against isolated storage. It checks colors, video transitions, source membership, time offsets, clarification and abstention. The local run passed all 15 cases with a 57.1 ms median and 216.7 ms maximum question time. Import took 386.4 ms. These are in-process API measurements with cached dependencies and local color analysis. They exclude network and cloud model time. Run python fixture.py to regenerate the synthetic samples.
+The offline evaluation runs five cases three times against isolated storage. It checks colors, video transitions, source membership, time offsets, clarification and abstention. The local run passed all 15 cases with a 29.3 ms median and 112.1 ms maximum question time. Import took 250.7 ms. These are in-process API measurements with cached dependencies and local color analysis. They exclude network and cloud model time. Run python fixture.py to regenerate the synthetic samples.
 
 ## External MCP client
 
@@ -69,6 +69,6 @@ Launch spool_mcp.py with Python from the installed environment using stdio. Set 
 }
 ~~~
 
-Call list_media and pass returned IDs to ask_media with a question. This trusted client can list the library and run offline queries. Remote requests return approval_required and must be asked in the web app. The API schema is at http://127.0.0.1:8000/docs.
+Call list_media and pass returned IDs to ask_media with a question. Pass local as true to keep analysis on the device even when a Gemini key is configured. This trusted client can list the library and run offline queries. Remote requests return approval_required and must be asked in the web app. The API schema is at http://127.0.0.1:8000/docs.
 
 

@@ -151,7 +151,7 @@ def cloud(state):
 def analyze_frames(state):
     context = [vision.MODEL, state["question"], state["history"], [f["id"] for f in state["files"]]]
     key = hashlib.sha256(json.dumps(context).encode()).hexdigest()
-    return {"result": storage.cached("vision:v3:" + key, lambda: vision.inspect_sources(state))}
+    return {"result": storage.cached("vision:v7:" + key, lambda: vision.inspect_sources(state))}
 
 
 def validate(state):
