@@ -28,10 +28,10 @@ def ready():
         return False
 
 
-def run_ffmpeg(path, options, timeout=75):
+def run_ffmpeg(path, options, timeout=75, decode=("-threads", "2")):
     try:
         result = subprocess.run(
-            [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-v", "error", "-threads", "2",
+            [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-v", "error", *decode,
              "-protocol_whitelist", "file,pipe", "-i", str(path), *options],
             capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired as error:
@@ -101,11 +101,23 @@ def frames(file, count):
     rate = (count - 1) / max(duration - min(0.14, duration / 5), 0.001) if count > 1 else 1 / duration
     stream = run_ffmpeg(path, ["-an", "-vf",
         f"fps={rate}:start_time=0:round=up,scale=384:384:force_original_aspect_ratio=decrease",
-        "-frames:v", str(count), "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "3", "pipe:1"])
+        "-frames:v", str(count), "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "3", "pipe:1"],
+        # Sampling needs every core for 4K sources. Skipping non-reference frames halves decoding and
+        # moves a sample by at most a frame or two.
+        decode=("-threads", "0", "-skip_frame", "noref"))
     images = re.findall(b"\\xff\\xd8.*?\\xff\\xd9", stream, re.DOTALL)
     if not images:
         raise HTTPException(422, "No frames could be decoded. Try a different container.")
     return [[round(index / rate, 3), base64.b64encode(data).decode()] for index, data in enumerate(images)]
+
+
+def prepare(file):
+    """Sample a new video while the user is still typing so a single-file question skips decoding."""
+    if URL and storage.cache is not None and file["type"].startswith("video"):
+        try:
+            storage.cached(f"frames:v3:{file['id']}:9", lambda: frames(file, 9))
+        except HTTPException:
+            pass
 
 
 def storyboard(images, start):
@@ -224,7 +236,8 @@ def inspect_sources(state):
             # The app attaches the verified interval, so drop the model's own guess about when it happened.
             answer = re.sub(r",?\s+(?:when|at|in|during|by|after|near|towards?)\b[^.]*?\b(?:frame|seconds?|end|start|beginning|video|clip|moment)\b[^.]*",
                             "", answer, flags=re.I).strip()
-        if not answer or re.fullmatch(r"(?:frame\s*)?\d+\.?\d*\s*(?:s|sec|seconds)?[.!]?",answer,re.I):
+        # A bare number is a stray frame ID or time for timing questions, but a valid count otherwise.
+        if re.fullmatch(r"frame\s*\d+[.!]?" if not timing else r"(?:frame\s*)?\d+\.?\d*\s*(?:s|sec|seconds)?[.!]?", answer, re.I):
             answer = ""
         if seconds is None:
             evidence = source["name"]

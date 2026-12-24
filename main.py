@@ -5,7 +5,7 @@ import time
 from io import BytesIO
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from PIL import Image
@@ -29,7 +29,7 @@ def library():
 
 
 @app.post("/media")
-def add(file: UploadFile):
+def add(file: UploadFile, background: BackgroundTasks):
     name = (file.filename or "untitled").replace(chr(92), "/").split("/")[-1][:160]
     temp = storage.ROOT / uuid4().hex
     mime = file.content_type or ""
@@ -77,7 +77,9 @@ def add(file: UploadFile):
     item = {"id": digest, "name": name, "type": mime, "duration": duration,
             "size": path.stat().st_size, "created": time.time_ns()}
     storage.insert("media", item)
-    return storage.records("media", digest)[0]
+    record = storage.records("media", digest)[0]
+    background.add_task(vision.prepare, record)
+    return record
 
 
 def media(key):
