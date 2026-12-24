@@ -1,0 +1,34 @@
+services:
+  vision:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    volumes:
+      - ./models:/models:ro
+    command:
+      - --model
+      - /models/Qwen3VL-2B-Instruct-Q4_K_M.gguf
+      - --mmproj
+      - /models/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --parallel
+      - "1"
+      - --ctx-size
+      - "4096"
+      - --threads
+      - "4"
+      - --image-max-tokens
+      - "144"
+      - --batch-size
+      - "256"
+      - --ubatch-size
+      - "256"
+      - --no-warmup
+    restart: on-failure:2
+  api:
+    environment:
+      VISION_URL: http://vision:8080
+    depends_on:
+      vision:
+        condition: service_started
