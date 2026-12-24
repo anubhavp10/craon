@@ -13,6 +13,7 @@ services:
       REDIS_URL: redis://redis:6379
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      VISION_URL: ${VISION_URL:-}
     volumes:
       - media:/app/data
     ports:
